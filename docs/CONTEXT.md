@@ -24,3 +24,8 @@ Plugin slug `nera-live-draw-plugin`, REST namespace `nera-live-draw/v1`, option 
 ## Operations
 - `wp nera-live-draw seed-media <dir>` imports Dino's T-Rex videos/poster/logo into the Media Library and assigns the ACF fields (one-time; zip does not bundle videos).
 - `wp nera-live-draw status`.
+
+## Default stage media (added after 1.0.0)
+- `assets/default-media/` ships intro/loop/outro (Dino T-Rex demo), poster and logo (~21 MB total).
+- `Nera_LD_Default_Media::seed()` (class-default-media.php) runs on activation and once from `admin_init` (flag option `nera_ld_media_seeded`): sideloads the files into the Media Library and fills ONLY empty fields of the Nera Live Draw component. Never overwrites CMS choices. Clients replace them in the CMS.
+- Fixes the "Stage videos missing" notice on fresh installs (e.g. staging). `wp nera-live-draw seed-media <dir>` remains for custom packs.

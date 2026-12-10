@@ -12,6 +12,7 @@ final class Nera_LD_Plugin {
 	public static function activate() {
 		Nera_LD_Database::install();
 		Nera_LD_Pages::create_pages();
+		Nera_LD_Default_Media::seed();
 		if ( false === get_option( Nera_LD_Settings::MODE_OPTION, false ) ) {
 			add_option( Nera_LD_Settings::MODE_OPTION, 'result', '', false );
 		}
@@ -75,5 +76,6 @@ final class Nera_LD_Plugin {
 		Nera_LD_Pages::init();
 		Nera_LD_REST::init();
 		Nera_LD_Admin::init();
+		Nera_LD_Default_Media::init();
 	}
 }
