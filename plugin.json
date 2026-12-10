@@ -1,0 +1,23 @@
+{
+	"name": "Nera Live Draw",
+	"slug": "nera-live-draw-plugin",
+	"version": "1.0.0",
+	"homepage": "https://github.com/Nera-Marketing/nera-live-draw",
+	"download_url": "https://github.com/Nera-Marketing/nera-live-draw/releases/download/v1.0.0/nera-live-draw-plugin-1.0.0.zip",
+
+	"author": "Nera",
+	"author_homepage": "https://github.com/Nera-Marketing",
+
+	"requires": "6.0",
+	"tested": "6.8",
+	"requires_php": "7.4",
+	"last_updated": "2026-12-10 00:05:25",
+
+	"upgrade_notice": "First release.",
+
+	"sections": {
+		"description": "<p>Verifiable live draw for competitions: stage player, public verify page and a results ledger. Requires <strong>WooCommerce</strong> and <strong>Lottery for WooCommerce</strong>.</p>",
+		"installation": "<p>Install the required plugins, then install and activate this plugin.</p>",
+		"changelog": "<p>Release notes: <a href=\"https://github.com/Nera-Marketing/nera-live-draw/releases\">GitHub releases</a>.</p>"
+	}
+}

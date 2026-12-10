@@ -1,0 +1,26 @@
+# Nera Live Draw — context & glossary
+
+Plugin slug `nera-live-draw-plugin`, REST namespace `nera-live-draw/v1`, option `nera_ld_settings`, tables `wp_nera_ld_sessions` / `wp_nera_ld_draws`.
+
+## Glossary
+- **Competition** – a Lottery for WooCommerce product (`lty_lottery`), eligible when closed/failed.
+- **Entries / ticket list** – sorted, canonical list of ticket numbers (buyer status) of a competition. Locked at *prepare*.
+- **Entries fingerprint (list_fp)** – SHA-256 of the canonical list. Published at lock.
+- **Seed** – random secret generated at lock; only `seed_fp` (SHA-256) is public until the draw is complete.
+- **Live number** – integer typed by the host (viewer chosen), `live_min..live_max` digits.
+- **Winner fingerprint** – the HMAC-SHA256 itself. Round 1: `HMAC(seed, "live:listFp")`; extra winners use round n `"live:listFp:n"` with earlier winners excluded.
+- **Position** – `HMAC (as big int) mod pool_count` into the sorted (post-exclusion) list.
+- **Session** – a Live Draw run (`wp_nera_ld_sessions`). "Reset session data" opens a new empty session; nothing is deleted.
+- **Draw (ledger row)** – one per competition attempt in `wp_nera_ld_draws`; never deleted. Status: locked / complete / superseded / cancelled. Kind: live / rehearsal. Mode: fresh / rerun / additional.
+- **Mode** – frontend page state *Live* (allowed users only) or *Result* (public winners of the open session).
+
+## Code map
+- `includes/class-fairness.php` ↔ `assets/player/nera-proof.js` must stay byte-identical in maths (`tests/fairness-test.php`, `tests/compare-js.mjs`).
+- `class-draw-service.php` prepare/run/view; `class-winner-writer.php` LFW writes/cleanup; `class-pool.php` ticket collection.
+- `class-stage-config.php` + `config/stage-defaults.php` core defaults; ACF (`class-acf-fields.php`) overrides.
+- `class-rest.php` all endpoints; guarded by `Nera_LD_Access` except `public/draw/{id}` (no PII).
+- Admin: `includes/admin/class-admin.php`, `assets/js/admin-results.js`, `admin-popup.js`.
+
+## Operations
+- `wp nera-live-draw seed-media <dir>` imports Dino's T-Rex videos/poster/logo into the Media Library and assigns the ACF fields (one-time; zip does not bundle videos).
+- `wp nera-live-draw status`.
