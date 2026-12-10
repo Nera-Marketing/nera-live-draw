@@ -162,9 +162,9 @@ final class Nera_LD_Search {
 		}
 
 		// A ticket number typed into the box: is it in this competition's locked entry list?
-		if ( ctype_digit( $q ) ) {
+		if ( '' !== $q && strlen( $q ) <= 40 && ! preg_match( '/\s/', $q ) ) {
 			$list = (array) json_decode( $row['tickets_json'], true );
-			if ( in_array( (int) $q, array_map( 'intval', $list ), true ) ) {
+			if ( in_array( $q, array_map( 'strval', $list ), true ) ) {
 				/* translators: %s: ticket number */
 				$out[] = sprintf( __( 'Ticket %s is in the locked entry list', 'nera-live-draw' ), $q );
 			}

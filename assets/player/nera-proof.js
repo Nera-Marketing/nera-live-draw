@@ -19,8 +19,10 @@
 
    Extra winners (Nera Live Draw): see pick() below.
 
-   Canonical entry list: every ticket number in the draw (paid and postal), as
-   whole numbers with no padding, sorted ascending, joined with "\n". The bias
+   Canonical entry list: every ticket number in the draw (paid and postal),
+   sorted, joined with "\n". When every ticket is a plain whole number they are
+   integers sorted ascending; if any ticket is text (A7, 007) all tickets are
+   treated as text and sorted by UTF-8 byte order. The bias
    from taking a 52 bit number modulo the entry count is below one in a
    hundred million for any realistic draw.
 
@@ -65,11 +67,24 @@
     return hex(a.buffer);
   }
 
+  function isPlain(t) { return /^(0|[1-9][0-9]*)$/.test(String(t).trim()); }
+
+  /* Same rules as Nera_LD_Fairness::canonical() in PHP.
+     numeric mode: every ticket is a plain whole number -> integers, ascending.
+     text mode:    any other ticket ("A7", "007") -> trimmed strings in UTF-8 byte order. */
   function canonical(tickets) {
-    return tickets
-      .map(function (t) { return parseInt(t, 10); })
-      .filter(function (t) { return !isNaN(t); })
-      .sort(function (a, b) { return a - b; });
+    var s = tickets.map(function (t) { return String(t).trim(); });
+    var numeric = s.every(isPlain);
+    if (numeric) {
+      return s.map(function (t) { return parseInt(t, 10); }).sort(function (a, b) { return a - b; });
+    }
+    var pairs = s.map(function (t) { return { t: t, b: enc.encode(t) }; });
+    pairs.sort(function (x, y) {
+      var n = Math.min(x.b.length, y.b.length);
+      for (var i = 0; i < n; i++) { if (x.b[i] !== y.b[i]) { return x.b[i] - y.b[i]; } }
+      return x.b.length - y.b.length;
+    });
+    return pairs.map(function (p) { return p.t; });
   }
 
   function listHash(tickets) {
@@ -86,8 +101,8 @@
     if (!sorted.length) { return Promise.reject(new Error('No entries')); }
     var round = o.round && o.round > 1 ? o.round : 1;
     var ex = {};
-    (o.exclude || []).forEach(function (t) { ex[parseInt(t, 10)] = true; });
-    var pool = sorted.filter(function (t) { return !ex[t]; });
+    (o.exclude || []).forEach(function (t) { ex[String(t).trim()] = true; });
+    var pool = sorted.filter(function (t) { return !ex[String(t)]; });
     if (!pool.length) { return Promise.reject(new Error('No entries left')); }
     var lh;
     return sha256(sorted.join('\n'))
@@ -104,7 +119,7 @@
       var checks = {
         seedMatchesFingerprint: r[0] === o.seedFingerprint,
         listMatchesFingerprint: !o.listFingerprint || r[1].listHash === o.listFingerprint,
-        ticketMatches: String(r[1].ticket) === String(parseInt(o.ticket, 10))
+        ticketMatches: String(r[1].ticket) === String(o.ticket).trim()
       };
       return {
         ok: checks.seedMatchesFingerprint && checks.listMatchesFingerprint && checks.ticketMatches,

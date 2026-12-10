@@ -271,7 +271,7 @@ final class Nera_LD_Draw_Service {
 		// Excluded so far: earlier winners of THIS draw (and their other tickets for unique-winner competitions).
 		$excluded = array();
 		foreach ( $picks as $p ) {
-			$excluded[] = (int) $p['ticket'];
+			$excluded[] = Nera_LD_Fairness::normalize( $p['ticket'] );
 			if ( $unique && isset( $owners[ $p['ticket'] ] ) ) {
 				$excluded = array_merge( $excluded, self::tickets_of( $owners, $owners[ $p['ticket'] ] ) );
 			}
@@ -302,7 +302,7 @@ final class Nera_LD_Draw_Service {
 			if ( $unique && isset( $owners[ $r['ticket'] ] ) ) {
 				$excluded = array_merge( $excluded, self::tickets_of( $owners, $owners[ $r['ticket'] ] ) );
 			}
-			$excluded = array_values( array_unique( array_map( 'intval', $excluded ) ) );
+			$excluded = array_values( array_unique( array_map( array( 'Nera_LD_Fairness', 'normalize' ), $excluded ) ) );
 		}
 
 		// 2. Validate the picked tickets still exist in the right state (live draws only). Nothing written yet.
@@ -375,13 +375,13 @@ final class Nera_LD_Draw_Service {
 	/**
 	 * @param array $owners Map ticket => owner key.
 	 * @param string $key   Owner key.
-	 * @return int[]
+	 * @return array<int|string>
 	 */
 	private static function tickets_of( array $owners, $key ) {
 		$out = array();
 		foreach ( $owners as $ticket => $o ) {
 			if ( $o === $key ) {
-				$out[] = (int) $ticket;
+				$out[] = Nera_LD_Fairness::normalize( $ticket );
 			}
 		}
 		return $out;
@@ -494,7 +494,7 @@ final class Nera_LD_Draw_Service {
 				'pool_count' => (int) $p['pool_count'],
 				'ticket'     => (string) $p['ticket'],
 				'name'       => $p['name'],
-				'excluded'   => isset( $p['excluded'] ) ? array_map( 'intval', (array) $p['excluded'] ) : array(),
+				'excluded'   => isset( $p['excluded'] ) ? array_map( array( 'Nera_LD_Fairness', 'normalize' ), (array) $p['excluded'] ) : array(),
 				'at'         => $p['at'],
 			);
 			if ( $admin ) {

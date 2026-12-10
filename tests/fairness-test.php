@@ -36,13 +36,30 @@ for ( $i = 0; $i < 20000; $i++ ) { $count[ Nera_LD_Fairness::pick( range( 1, 10 
 check( 'distribution within 10% of uniform over 20k draws', ( max( $count ) - min( $count ) ) < 2000 * 0.2 );
 
 // Rejections.
-foreach ( array( array( 1, 2, '03' ), array( 1, 1 ), array( 'A1' ), array( 1.5 ), array( -3 ) ) as $bad ) {
+foreach ( array( array( 1, 1 ), array( 'A1', 'A1' ), array( 'A1', ' A1 ' ), array( '' ), array( "A\n1" ), array( array( 1 ) ) ) as $bad ) {
 	$threw = false;
 	try { Nera_LD_Fairness::canonical( $bad ); } catch ( InvalidArgumentException $e ) { $threw = true; }
 	check( 'rejects ' . json_encode( $bad ), $threw );
 }
 $threw = false; try { Nera_LD_Fairness::pick( array( 5 ), $seed, '1', 2, array( 5 ) ); } catch ( InvalidArgumentException $e ) { $threw = true; }
 check( 'empty pool throws', $threw );
+
+// Text tickets (some sites use A7, 007, AB-12): text mode, byte order, whole list treated as text.
+$txt = array( 'B2', 'A10', 'A2', '007', '12', 'a1', 'Z9', 'É1' );
+$c   = Nera_LD_Fairness::canonical( $txt );
+check( 'text mode sorts by byte order', array( '007', '12', 'A10', 'A2', 'B2', 'Z9', 'a1', 'É1' ) === $c );
+check( 'numeric lists still return ints in numeric order', array( 2, 10, 100 ) === Nera_LD_Fairness::canonical( array( '100', 2, ' 10 ' ) ) );
+check( 'a single non-plain ticket switches the whole list to text', array( '03', '10', '2' ) === Nera_LD_Fairness::canonical( array( '10', '2', '03' ) ) );
+$t1 = Nera_LD_Fairness::pick( $txt, $seed, '321' );
+$t2 = Nera_LD_Fairness::pick( array_reverse( $txt ), $seed, '321' );
+check( 'text mode: input order does not matter', $t1 === $t2 && in_array( $t1['ticket'], $txt, true ) );
+$t3 = Nera_LD_Fairness::pick( $txt, $seed, '321', 2, array( $t1['ticket'] ) );
+check( 'text mode: round 2 excludes the round-1 ticket', $t3['ticket'] !== $t1['ticket'] && 7 === $t3['pool_count'] );
+$rec2 = array( 'tickets' => $txt, 'seed' => $seed, 'seed_fp' => hash( 'sha256', $seed ), 'list_fp' => $t1['list_hash'],
+	'picks' => array( array( 'n' => 1, 'live' => '321', 'ticket' => $t1['ticket'], 'hmac' => $t1['hmac'], 'excluded' => array() ) ) );
+check( 'text mode: verify() passes an honest record', Nera_LD_Fairness::verify( $rec2 )['ok'] );
+$rec2['picks'][0]['ticket'] = 'B2' === $t1['ticket'] ? 'A2' : 'B2';
+check( 'text mode: verify() fails when the winner was changed', ! Nera_LD_Fairness::verify( $rec2 )['ok'] );
 
 // verify() round trip, and tamper detection.
 $tickets = range( 100, 400 ); $seed2 = Nera_LD_Fairness::new_seed();
@@ -71,6 +88,10 @@ if ( isset( $argv[1] ) ) {
 		array( array( 7 ), '1', 1, array() ),
 		array( range( 1, 50 ), '77', 2, array( $w1['ticket'] ) ),
 		array( range( 1, 1478 ), '31415', 3, array( 12, 900, 1001 ) ),
+		array( array( 'B2', 'A10', 'A2', '007', '12', 'a1', 'Z9', 'É1' ), '321', 1, array() ),
+		array( array( 'B2', 'A10', 'A2', '007', '12', 'a1', 'Z9', 'É1' ), '321', 2, array( 'A2' ) ),
+		array( array_map( function ( $x ) { return 'TKT-' . $x; }, range( 1, 3000 ) ), '8080', 1, array() ),
+		array( array( '10', '9', '08', '😀1', '𝒜1', 'ｚ' ), '55', 1, array() ),
 	) as $c ) {
 		$vec[] = array( 't' => $c[0], 'live' => $c[1], 'round' => $c[2], 'exclude' => $c[3], 'seed' => $seed, 'php' => Nera_LD_Fairness::pick( $c[0], $seed, $c[1], $c[2], $c[3] ), 'seedfp' => hash( 'sha256', $seed ) );
 	}

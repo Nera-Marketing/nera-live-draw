@@ -4,7 +4,10 @@
  *
  * Must stay byte-for-byte compatible with assets/player/nera-proof.js (the browser verifier).
  *
- *   list        = every ticket number as a whole number, sorted ascending, joined with "\n"
+ *   list        = every ticket, sorted, joined with "\n". Two modes, chosen from the list itself (nothing is stored):
+ *                   numeric: every ticket is a plain whole number (no leading zero) -> integers sorted ascending.
+ *                   text:    any other ticket ("A7", "007", "AB-12") -> all tickets are trimmed text, sorted by
+ *                            UTF-8 byte order (strcmp). Lists that only hold whole numbers behave exactly as before.
  *   list_hash   = sha256(list)                                  (entries fingerprint)
  *   seed        = 32 random bytes as 64 hex chars               (secret until the draw is complete)
  *   seed_fp     = sha256(seed_hex_string)                       (published before the draw)
@@ -22,31 +25,65 @@ defined( 'ABSPATH' ) || exit;
 final class Nera_LD_Fairness {
 
 	/**
-	 * Ticket numbers as unique, ascending integers. Throws on anything that is not a plain whole number,
-	 * because JS and PHP could otherwise sort or hash it differently.
+	 * Is this ticket a plain whole number (no sign, no leading zero, digits only)?
+	 *
+	 * @param mixed $t Ticket.
+	 * @return bool
+	 */
+	public static function is_plain_number( $t ) {
+		$s = is_int( $t ) ? (string) $t : trim( (string) $t );
+		return '' !== $s && ctype_digit( $s ) && ( 1 === strlen( $s ) || '0' !== $s[0] );
+	}
+
+	/**
+	 * Ticket as stored in a pick / exclusion list: an integer when it is a plain whole number, else the trimmed text.
+	 *
+	 * @param mixed $t Ticket.
+	 * @return int|string
+	 */
+	public static function normalize( $t ) {
+		return self::is_plain_number( $t ) ? (int) trim( (string) $t ) : trim( (string) $t );
+	}
+
+	/**
+	 * Canonical, unique, sorted ticket list. Numeric mode (all plain whole numbers) returns ints ascending; otherwise
+	 * text mode returns trimmed strings in UTF-8 byte order. JS (nera-proof.js) applies the same rules.
 	 *
 	 * @param array $tickets Raw ticket numbers.
-	 * @return int[]
-	 * @throws InvalidArgumentException When a ticket is not a plain whole number or is duplicated.
+	 * @return array<int|string>
+	 * @throws InvalidArgumentException When a ticket is empty, contains a line break, or is duplicated.
 	 */
 	public static function canonical( array $tickets ) {
-		$out = array();
+		$numeric = true;
+		$text    = array();
 		foreach ( $tickets as $t ) {
-			$s = is_int( $t ) ? (string) $t : trim( (string) $t );
-			if ( '' === $s || ! ctype_digit( $s ) || ( strlen( $s ) > 1 && '0' === $s[0] ) ) {
-				throw new InvalidArgumentException( 'Ticket numbers must be plain whole numbers (got "' . $s . '").' );
+			if ( is_array( $t ) || is_object( $t ) ) {
+				throw new InvalidArgumentException( 'Ticket numbers must be text or numbers.' );
 			}
-			$out[] = (int) $s;
+			$s = is_int( $t ) ? (string) $t : trim( (string) $t );
+			if ( '' === $s || false !== strpbrk( $s, "\r\n" ) ) {
+				throw new InvalidArgumentException( 'Ticket numbers cannot be empty or contain line breaks (got "' . $s . '").' );
+			}
+			if ( $numeric && ! self::is_plain_number( $s ) ) {
+				$numeric = false;
+			}
+			$text[] = $s;
 		}
-		sort( $out, SORT_NUMERIC );
-		if ( count( $out ) !== count( array_unique( $out ) ) ) {
+		if ( $numeric ) {
+			$out = array_map( 'intval', $text );
+			sort( $out, SORT_NUMERIC );
+		} else {
+			$out = $text;
+			sort( $out, SORT_STRING ); // Binary (byte) comparison, never locale aware.
+		}
+		if ( count( $out ) !== count( array_unique( $out, SORT_STRING ) ) ) {
 			throw new InvalidArgumentException( 'Duplicate ticket numbers in the entry list.' );
 		}
 		return $out;
 	}
 
 	/**
-	 * @param int[] $canonical Output of canonical().
+	 * @param array $canonical Output of canonical().
 	 * @return string
 	 */
 	public static function list_hash( array $canonical ) {
@@ -85,12 +122,12 @@ final class Nera_LD_Fairness {
 	/**
 	 * Pick one winner.
 	 *
-	 * @param int[]  $tickets Full locked entry list (any order).
+	 * @param array  $tickets Full locked entry list (any order).
 	 * @param string $seed    Secret seed.
 	 * @param string $live    Live number string.
 	 * @param int    $round   1-based winner round.
-	 * @param int[]  $exclude Ticket numbers removed from the pool (earlier winners, same-user tickets).
-	 * @return array {list_hash, hmac, position, pool_count, ticket}
+	 * @param array  $exclude Tickets removed from the pool (earlier winners, same-user tickets).
+	 * @return array {list_hash, hmac, position, pool_count, ticket (int in numeric mode, string in text mode)}
 	 * @throws InvalidArgumentException When the pool is empty.
 	 */
 	public static function pick( array $tickets, $seed, $live, $round = 1, array $exclude = array() ) {
@@ -98,12 +135,12 @@ final class Nera_LD_Fairness {
 		$list_hash = self::list_hash( $sorted );
 		$pool      = $sorted;
 		if ( $exclude ) {
-			$ex   = array_flip( array_map( 'intval', $exclude ) );
+			$ex   = array_flip( array_map( 'strval', $exclude ) );
 			$pool = array_values(
 				array_filter(
 					$sorted,
 					static function ( $t ) use ( $ex ) {
-						return ! isset( $ex[ $t ] );
+						return ! isset( $ex[ (string) $t ] );
 					}
 				)
 			);
@@ -119,15 +156,15 @@ final class Nera_LD_Fairness {
 			'hmac'       => $hmac,
 			'position'   => (int) $position,
 			'pool_count' => count( $pool ),
-			'ticket'     => (int) $pool[ $position ],
+			'ticket'     => $pool[ $position ],
 		);
 	}
 
 	/**
 	 * Independent re-check of a stored draw. Used by the admin results screen and the public verify API.
 	 *
-	 * @param array $d {tickets:int[], seed:string, seed_fp:string, list_fp:string, picks:array[]}
-	 *                 Each pick: {n, live, ticket, excluded:int[]}.
+	 * @param array $d {tickets:array, seed:string, seed_fp:string, list_fp:string, picks:array[]}
+	 *                 Each pick: {n, live, ticket, excluded:array}.
 	 * @return array {ok:bool, checks:array}
 	 */
 	public static function verify( array $d ) {
@@ -142,7 +179,7 @@ final class Nera_LD_Fairness {
 			$checks['list_matches_fingerprint']    = hash_equals( (string) $d['list_fp'], self::list_hash( $sorted ) );
 			foreach ( (array) $d['picks'] as $p ) {
 				$r                    = self::pick( $sorted, $d['seed'], (string) $p['live'], (int) $p['n'], isset( $p['excluded'] ) ? (array) $p['excluded'] : array() );
-				$checks['picks'][ (int) $p['n'] ] = ( (int) $p['ticket'] === $r['ticket'] ) && ( ! isset( $p['hmac'] ) || hash_equals( (string) $p['hmac'], $r['hmac'] ) );
+				$checks['picks'][ (int) $p['n'] ] = ( (string) $p['ticket'] === (string) $r['ticket'] ) && ( ! isset( $p['hmac'] ) || hash_equals( (string) $p['hmac'], $r['hmac'] ) );
 			}
 		} catch ( Exception $e ) {
 			return array(

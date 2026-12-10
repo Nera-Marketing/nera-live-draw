@@ -29,3 +29,9 @@ Plugin slug `nera-live-draw-plugin`, REST namespace `nera-live-draw/v1`, option 
 - `assets/default-media/` ships intro/loop/outro (Dino T-Rex demo), poster and logo (~21 MB total).
 - `Nera_LD_Default_Media::seed()` (class-default-media.php) runs on activation and once from `admin_init` (flag option `nera_ld_media_seeded`): sideloads the files into the Media Library and fills ONLY empty fields of the Nera Live Draw component. Never overwrites CMS choices. Clients replace them in the CMS.
 - Fixes the "Stage videos missing" notice on fresh installs (e.g. staging). `wp nera-live-draw seed-media <dir>` remains for custom packs.
+
+## Text ticket numbers (added after 1.0.1)
+- Some Lottery for WooCommerce sites use text tickets (`A7`, `007`, `AB-12`). `Nera_LD_Fairness::canonical()` now has two modes, derived from the list itself (nothing extra stored):
+  - numeric: every ticket is a plain whole number -> ints ascending (identical to 1.0.0/1.0.1, so old draws still verify);
+  - text: any other ticket -> ALL tickets are trimmed text, sorted by UTF-8 byte order (`sort(SORT_STRING)` in PHP, byte comparison in `nera-proof.js`). Empty tickets, line breaks and duplicates are still rejected.
+- Pick / exclusion lists store a ticket as int when it is a plain whole number, else as text (`Nera_LD_Fairness::normalize()`); comparisons are always done as strings. `tests/fairness-test.php` + `tests/compare-js.mjs` cover PHP/JS parity incl. Unicode.

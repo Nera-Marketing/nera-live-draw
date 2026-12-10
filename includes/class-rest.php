@@ -122,7 +122,7 @@ final class Nera_LD_REST {
 		);
 		if ( $complete ) {
 			$out['seed']    = $row['seed'];
-			$out['tickets'] = array_map( 'intval', (array) json_decode( $row['tickets_json'], true ) );
+			$out['tickets'] = (array) json_decode( $row['tickets_json'], true ); // Ints (numeric lists) or text, exactly as locked.
 			$out['picks']   = array_map(
 				static function ( $p ) {
 					return array(

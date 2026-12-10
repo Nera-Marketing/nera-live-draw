@@ -1,9 +1,9 @@
 {
 	"name": "Nera Live Draw",
 	"slug": "nera-live-draw-plugin",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"homepage": "https://github.com/Nera-Marketing/nera-live-draw",
-	"download_url": "https://github.com/Nera-Marketing/nera-live-draw/releases/download/v1.0.1/nera-live-draw-plugin-1.0.1.zip",
+	"download_url": "https://github.com/Nera-Marketing/nera-live-draw/releases/download/v1.0.2/nera-live-draw-plugin-1.0.2.zip",
 
 	"author": "Nera",
 	"author_homepage": "https://github.com/Nera-Marketing",
@@ -11,7 +11,7 @@
 	"requires": "6.0",
 	"tested": "6.8",
 	"requires_php": "7.4",
-	"last_updated": "2026-12-10 00:18:45",
+	"last_updated": "2026-12-10 00:31:32",
 
 	"upgrade_notice": "First release.",
 

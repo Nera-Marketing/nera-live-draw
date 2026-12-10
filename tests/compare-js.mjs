@@ -6,7 +6,7 @@ const ctx = { window: {}, crypto: globalThis.crypto, TextEncoder, Uint8Array, Pr
 const P = ctx.window.NeraProof; const v = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); let ok = 0;
 for (const x of v) {
   const r = await P.pick({ tickets: x.t, serverSeed: x.seed, liveNumber: x.live, round: x.round, exclude: x.exclude });
-  const same = r.listHash === x.php.list_hash && r.hmac === x.php.hmac && r.index === x.php.position && r.ticket === x.php.ticket && r.count === x.php.pool_count && (await P.sha256(x.seed)) === x.seedfp;
+  const same = r.listHash === x.php.list_hash && r.hmac === x.php.hmac && r.index === x.php.position && String(r.ticket) === String(x.php.ticket) && r.count === x.php.pool_count && (await P.sha256(x.seed)) === x.seedfp;
   console.log(x.t.length + ' tickets live=' + JSON.stringify(x.live) + ' round=' + x.round + ' ticket=' + r.ticket, same ? 'MATCH' : 'MISMATCH'); if (same) ok++;
 }
 console.log(ok + '/' + v.length); process.exit(ok === v.length ? 0 : 1);
