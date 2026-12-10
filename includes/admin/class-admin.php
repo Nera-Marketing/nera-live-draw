@@ -43,8 +43,8 @@ final class Nera_LD_Admin {
 		);
 
 		if ( 'toplevel_page_' . self::SLUG === $hook ) {
-			wp_enqueue_style( 'nera-ld-admin', NERA_LD_URL . 'assets/css/admin.css', array(), NERA_LD_VERSION );
-			wp_enqueue_script( 'nera-ld-admin', NERA_LD_URL . 'assets/js/admin-results.js', array(), NERA_LD_VERSION, true );
+			wp_enqueue_style( 'nera-ld-admin', NERA_LD_URL . 'assets/css/admin.css', array(), Nera_LD_Plugin::ver( 'assets/css/admin.css' ) );
+			wp_enqueue_script( 'nera-ld-admin', NERA_LD_URL . 'assets/js/admin-results.js', array(), Nera_LD_Plugin::ver( 'assets/js/admin-results.js' ), true );
 			wp_localize_script( 'nera-ld-admin', 'NeraLD', $rest );
 			return;
 		}
@@ -53,8 +53,8 @@ final class Nera_LD_Admin {
 		if ( in_array( $hook, array( 'post.php' ), true ) ) {
 			$id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 			if ( $id && $id === Nera_LD_Pages::live_page_id() ) {
-				wp_enqueue_style( 'nera-ld-admin', NERA_LD_URL . 'assets/css/admin.css', array(), NERA_LD_VERSION );
-				wp_enqueue_script( 'nera-ld-popup', NERA_LD_URL . 'assets/js/admin-popup.js', array( 'jquery' ), NERA_LD_VERSION, true );
+				wp_enqueue_style( 'nera-ld-admin', NERA_LD_URL . 'assets/css/admin.css', array(), Nera_LD_Plugin::ver( 'assets/css/admin.css' ) );
+				wp_enqueue_script( 'nera-ld-popup', NERA_LD_URL . 'assets/js/admin-popup.js', array( 'jquery' ), Nera_LD_Plugin::ver( 'assets/js/admin-popup.js' ), true );
 				wp_localize_script( 'nera-ld-popup', 'NeraLD', $rest );
 			}
 		}
@@ -243,19 +243,6 @@ final class Nera_LD_Admin {
 			<section class="nld-card">
 				<h2><?php esc_html_e( 'Pages', 'nera-live-draw' ); ?></h2>
 				<?php
-				self::row(
-					__( 'Visitors when the page is Live', 'nera-live-draw' ),
-					__( 'What people who are not allowed see on the Live Draw page while it is in Live mode.', 'nera-live-draw' ),
-					self::select(
-						'nld[outsider]',
-						$s['outsider'],
-						array(
-							'message' => __( 'Show an "Access denied" message (403)', 'nera-live-draw' ),
-							'result'  => __( 'Show the Result view instead', 'nera-live-draw' ),
-							'home'    => __( 'Redirect to the home page', 'nera-live-draw' ),
-						)
-					)
-				);
 				self::row( __( 'Live Draws page while Live', 'nera-live-draw' ), __( 'When the mode is Live, allowed users are redirected from the Live Draws page to the Live Draw page and everyone else sees "Access denied". Verify links (?draw=ID) always work.', 'nera-live-draw' ), self::toggle( 'nld[redirect_public]', ! empty( $s['redirect_public'] ), '' ) );
 				self::row( __( 'Draw details on the Live Draw page', 'nera-live-draw' ), __( 'Show the technical details (entries, fingerprints, seed, position, independent check) under the stage. Meant for understanding the mechanism, not for the audience.', 'nera-live-draw' ), self::toggle( 'nld[show_proof]', ! empty( $s['show_proof'] ), '' ) );
 				?>

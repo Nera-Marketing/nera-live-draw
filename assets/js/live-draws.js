@@ -11,31 +11,33 @@
   if (box) fetch(C.rest + 'public/winner/' + encodeURIComponent(id), { headers: { Accept: 'application/json' } })
     .then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.message || 'Not found'); } return j; }); })
     .then(function (d) {
-      var h = '<h2 class="nld-h2">' + esc(d.title) + '</h2><dl class="nld-fp">';
-      h += row('Entries', Number(d.ticket_count).toLocaleString('en-GB'));
-      h += row('Entry list fingerprint', d.list_fp, 'nld-mono');
-      h += row('Draw seed fingerprint', d.seed_fp, 'nld-mono');
-      if (!d.complete) {
-        box.innerHTML = h + '</dl><p class="nld-notice">This draw has not happened yet. The seed and the entry list are revealed as soon as it is complete. Keep these fingerprints: they prove neither can change.</p>';
-        return;
+      var entries = Number(d.ticket_count).toLocaleString('en-GB') + ' ' + (Number(d.ticket_count) === 1 ? 'entry' : 'entries');
+      var ICON = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m9 12 2.2 2.2L15 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      function fpItem(l, v) { return '<div class="nld-vc__fp"><div class="nld-vc__k">' + esc(l) + '</div><div class="nld-vc__mono">' + esc(v) + '</div></div>'; }
+      var lives = d.complete ? d.picks.map(function (p) { return p.live; }).filter(function (v, i, a) { return a.indexOf(v) === i; }) : [];
+      var sub = [d.title, entries].concat(lives.length === 1 ? ['live number ' + lives[0]] : []).map(esc).join(' · ');
+      var h = '<div class="nld-vc"><div class="nld-vc__head' + (d.complete ? ' is-run' : ' is-wait') + '" id="nld-vhead"><span class="nld-vc__icon">' + ICON + '</span><div class="nld-vc__title"><strong id="nld-vtitle">' + (d.complete ? 'Verifying…' : 'Draw not complete yet') + '</strong><small>' + sub + '</small></div><div class="nld-vc__pills" id="nld-vpills"></div></div><div class="nld-vc__body">';
+      if (d.complete) {
+        d.picks.forEach(function (p) {
+          h += '<div class="nld-vc__win' + (p.n === d.focus ? ' is-on' : '') + '"><div class="nld-vc__ticket"><span class="nld-vc__k">Winner ' + esc(p.n) + '</span><b>' + esc(p.ticket) + '</b></div><div class="nld-vc__who"><strong>' + esc(p.name) + '</strong><small>Live number ' + esc(p.live) + ' · Position ' + esc(p.position) + ' of ' + esc(p.pool_count) + ' (sorted, from 0)</small><span class="nld-vc__k">Winner fingerprint</span><span class="nld-vc__mono">' + esc(p.hmac) + '</span></div></div>';
+        });
       }
-      h += row('Server seed (revealed)', d.seed, 'nld-mono');
-      d.picks.forEach(function (p) {
-        h += '<dt class="nld-focus' + (p.n === d.focus ? ' is-on' : '') + '">' + esc('Winner ' + p.n) + '</dt><dd class="nld-focus' + (p.n === d.focus ? ' is-on' : '') + '">' + esc(p.name + ' · ticket ' + p.ticket) + '</dd>';
-        h += row('Live number', p.live);
-        h += row('Winner fingerprint (HMAC-SHA256)', p.hmac, 'nld-mono');
-        h += row('Position', p.position + ' of ' + p.pool_count + ' (sorted ascending, from 0)');
-      });
-      h += '<dt>Check</dt><dd id="nld-vcheck">running…</dd></dl>';
-      h += '<p class="nld-hint">The check hashes the seed and compares it with the fingerprint published before the draw, hashes the entry list, and recomputes each winner with HMAC-SHA256(seed, live number : list fingerprint).</p>';
-      box.innerHTML = h;
+      h += '<details class="nld-vc__more"><summary><span>' + (d.complete ? 'Verification details' : 'Fingerprints') + '</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="nld-vc__grid">' + fpItem('Entry list fingerprint', d.list_fp) + fpItem('Draw seed fingerprint', d.seed_fp) + (d.complete ? fpItem('Server seed (revealed)', d.seed) : '') + '</div>';
+      if (!d.complete) { h += '<p class="nld-vc__note">The seed and the entry list are revealed as soon as the draw is complete. Keep these fingerprints: they prove neither can change.</p>'; }
+      h += '</details>';
+      box.className = 'nld-verify nld-verify--c';
+      box.innerHTML = h + '</div></div>';
+      if (!d.complete) { return; }
       return Promise.all(d.picks.map(function (p) {
         return window.NeraProof.verify({ tickets: d.tickets, serverSeed: d.seed, liveNumber: p.live, round: p.n, exclude: p.excluded, seedFingerprint: d.seed_fp, listFingerprint: d.list_fp, ticket: p.ticket });
       })).then(function (res) {
+        function all(k) { return res.every(function (r) { return r.checks[k]; }); }
         var ok = res.every(function (r) { return r.ok; });
-        var el = document.getElementById('nld-vcheck');
-        el.className = ok ? 'is-ok' : 'is-bad';
-        el.textContent = ok ? 'Verified: the seed matches its fingerprint, the entry list matches its fingerprint, and every winner is reproduced.' : 'NOT verified: ' + JSON.stringify(res.map(function (r) { return r.checks; }));
+        var head = document.getElementById('nld-vhead');
+        head.className = 'nld-vc__head ' + (ok ? 'is-ok' : 'is-bad');
+        document.getElementById('nld-vtitle').textContent = ok ? 'Draw verified' : 'Verification failed';
+        function pill(good, t) { return '<span class="nld-vc__pill">' + (good ? '✓ ' : '✗ ') + t + '</span>'; }
+        document.getElementById('nld-vpills').innerHTML = pill(all('seedMatchesFingerprint'), 'Seed matches') + pill(all('listMatchesFingerprint'), 'Entry list matches') + pill(all('ticketMatches'), res.length > 1 ? 'Winners reproduced' : 'Winner reproduced');
       });
     })
     .catch(function (e) { box.innerHTML = '<p class="nld-notice nld-notice--warn">' + esc(e.message) + '</p>'; });
@@ -44,7 +46,8 @@
   var wrap = document.querySelector('[data-nld-date]');
   if (!wrap) { return; }
   var btn = wrap.querySelector('.nld-date__btn'), lab = wrap.querySelector('.nld-date__label');
-  var fromIn = wrap.querySelector('[name=from]'), toIn = wrap.querySelector('[name=to]');
+  var fromIn = wrap.querySelector('[name=from]'), toIn = wrap.querySelector('[name=to]'), xBtn = wrap.querySelector('[data-nld-date-x]');
+  if (xBtn) { xBtn.addEventListener('click', function () { from = ''; to = ''; paint(); var f = wrap.closest('form'); if (f) { f.submit(); } }); }
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var pop = null, from = fromIn.value || '', to = toIn.value || '';
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -54,7 +57,7 @@
   var vy = base.getFullYear(), vm = base.getMonth();
   function paint() {
     fromIn.value = from; toIn.value = to && to !== from ? to : '';
-    lab.textContent = from ? (toIn.value ? nice(from) + ' – ' + nice(to) : nice(from)) : 'Date';
+    lab.textContent = from ? (toIn.value ? nice(from) + ' – ' + nice(to) : nice(from)) : 'Pick a date or range';
     wrap.classList.toggle('has-value', !!from);
   }
   function close() { if (pop) { pop.remove(); pop = null; btn.setAttribute('aria-expanded', 'false'); } }

@@ -248,7 +248,6 @@ final class Nera_LD_ACF_Fields {
 							),
 						),
 						array( 'key' => 'field_nld_tab_content', 'label' => __( 'Content', 'nera-live-draw' ), 'type' => 'tab', 'name' => '' ),
-						self::text( 'heading', __( 'Page title', 'nera-live-draw' ), '', __( 'Leave empty to use the page title.', 'nera-live-draw' ) ),
 						array( 'key' => 'field_nld_intro', 'label' => __( 'Description', 'nera-live-draw' ), 'name' => 'nld_intro', 'type' => 'textarea', 'rows' => 3, 'instructions' => __( 'Description shown under the page title, only on the Live (draw console) view.', 'nera-live-draw' ) ),
 						self::text( 'result_heading', __( 'Result heading', 'nera-live-draw' ), 'Winners' ),
 						self::text( 'denied_title', __( 'Access denied: title', 'nera-live-draw' ), 'Access denied', __( 'Shown to visitors who are not allowed while the page is in Live mode.', 'nera-live-draw' ) ),
@@ -300,8 +299,7 @@ final class Nera_LD_ACF_Fields {
 						array( 'key' => 'field_nld_stream_url', 'label' => __( 'Facebook or YouTube live link', 'nera-live-draw' ), 'name' => 'nld_stream_url', 'type' => 'url', 'instructions' => __( 'Paste the link of the live stream. The streaming platform serves the viewers.', 'nera-live-draw' ) ),
 						self::text( 'stream_title', __( 'Stream heading', 'nera-live-draw' ), 'Watch the live draw' ),
 						array( 'key' => 'field_nld_pub_intro', 'label' => __( 'Intro text', 'nera-live-draw' ), 'name' => 'nld_pub_intro', 'type' => 'textarea', 'rows' => 3 ),
-						self::text( 'upcoming_heading', __( 'Heading: locked entries', 'nera-live-draw' ), 'Entries locked for the next draw' ),
-						self::text( 'past_heading', __( 'Heading: past draws', 'nera-live-draw' ), 'Past draws' ),
+						self::text( 'past_heading', __( 'Heading: draws list', 'nera-live-draw' ), 'Draws' ),
 					),
 			);
 		}

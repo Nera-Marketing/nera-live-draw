@@ -298,12 +298,8 @@ final class Nera_LD_Pages {
 				define( 'DONOTCACHEPAGE', true );
 			}
 			nocache_headers();
-			if ( 'live' === Nera_LD_Settings::mode() && ! Nera_LD_Access::allowed() && 'result' !== Nera_LD_Settings::get( 'outsider' ) && 'home' !== Nera_LD_Settings::get( 'outsider' ) ) {
+			if ( ! Nera_LD_Access::allowed() ) {
 				status_header( 403 );
-			}
-			if ( 'live' === Nera_LD_Settings::mode() && ! Nera_LD_Access::allowed() && 'home' === Nera_LD_Settings::get( 'outsider' ) ) {
-				wp_safe_redirect( home_url( '/' ) );
-				exit;
 			}
 		}
 	}
@@ -317,7 +313,7 @@ final class Nera_LD_Pages {
 			return;
 		}
 
-		wp_enqueue_style( 'nera-ld', NERA_LD_URL . 'assets/css/live-draw.css', array(), NERA_LD_VERSION );
+		wp_enqueue_style( 'nera-ld', NERA_LD_URL . 'assets/css/live-draw.css', array(), Nera_LD_Plugin::ver( 'assets/css/live-draw.css' ) );
 		$base = array(
 			'rest'  => esc_url_raw( rest_url( NERA_LD_REST_NS . '/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),
@@ -326,11 +322,11 @@ final class Nera_LD_Pages {
 		if ( $live_page && Nera_LD_Access::allowed() ) {
 			$console = 'live' === Nera_LD_Settings::mode();
 			if ( $console ) {
-				wp_enqueue_style( 'nera-ld-player', NERA_LD_URL . 'assets/player/nera-draw.css', array(), NERA_LD_VERSION );
-				wp_enqueue_script( 'nera-ld-proof', NERA_LD_URL . 'assets/player/nera-proof.js', array(), NERA_LD_VERSION, true );
-				wp_enqueue_script( 'nera-ld-player', NERA_LD_URL . 'assets/player/nera-draw.js', array(), NERA_LD_VERSION, true );
+				wp_enqueue_style( 'nera-ld-player', NERA_LD_URL . 'assets/player/nera-draw.css', array(), Nera_LD_Plugin::ver( 'assets/player/nera-draw.css' ) );
+				wp_enqueue_script( 'nera-ld-proof', NERA_LD_URL . 'assets/player/nera-proof.js', array(), Nera_LD_Plugin::ver( 'assets/player/nera-proof.js' ), true );
+				wp_enqueue_script( 'nera-ld-player', NERA_LD_URL . 'assets/player/nera-draw.js', array(), Nera_LD_Plugin::ver( 'assets/player/nera-draw.js' ), true );
 			}
-			wp_enqueue_script( 'nera-ld-live', NERA_LD_URL . 'assets/js/live-draw.js', $console ? array( 'nera-ld-proof', 'nera-ld-player' ) : array(), NERA_LD_VERSION, true );
+			wp_enqueue_script( 'nera-ld-live', NERA_LD_URL . 'assets/js/live-draw.js', $console ? array( 'nera-ld-proof', 'nera-ld-player' ) : array(), Nera_LD_Plugin::ver( 'assets/js/live-draw.js' ), true );
 			wp_localize_script(
 				'nera-ld-live',
 				'NeraLD',
@@ -352,8 +348,8 @@ final class Nera_LD_Pages {
 		}
 
 		if ( $public_page ) {
-			wp_enqueue_script( 'nera-ld-proof', NERA_LD_URL . 'assets/player/nera-proof.js', array(), NERA_LD_VERSION, true );
-			wp_enqueue_script( 'nera-ld-public', NERA_LD_URL . 'assets/js/live-draws.js', array( 'nera-ld-proof' ), NERA_LD_VERSION, true );
+			wp_enqueue_script( 'nera-ld-proof', NERA_LD_URL . 'assets/player/nera-proof.js', array(), Nera_LD_Plugin::ver( 'assets/player/nera-proof.js' ), true );
+			wp_enqueue_script( 'nera-ld-public', NERA_LD_URL . 'assets/js/live-draws.js', array( 'nera-ld-proof' ), Nera_LD_Plugin::ver( 'assets/js/live-draws.js' ), true );
 			wp_localize_script( 'nera-ld-public', 'NeraLD', $base );
 		}
 	}
@@ -403,16 +399,12 @@ final class Nera_LD_Pages {
 
 	/** Page title + description above the UI (the theme skips its own title when the page uses Page Components). */
 	private static function header( $page, $intro_name = '' ) {
-		$title = self::f( $page, 'heading', '' );
-		if ( '' === $title ) {
-			$title = wp_strip_all_tags( get_the_title( $page ) );
-		}
-		$out = '<header class="nld-head"><h1 class="nld-page-title">' . esc_html( $title ) . '</h1>';
+		// No page title here: the theme already prints the page's own H1. Only the optional description is ours.
 		$intro = $intro_name ? self::f( $page, $intro_name ) : '';
-		if ( $intro ) {
-			$out .= '<p class="nld-intro">' . esc_html( $intro ) . '</p>';
+		if ( ! $intro ) {
+			return '';
 		}
-		return $out . '</header>';
+		return '<header class="nld-head"><p class="nld-intro">' . esc_html( $intro ) . '</p></header>';
 	}
 
 	/** The "Access denied" block (texts and button come from the Nera Live Draw component). */
@@ -444,14 +436,11 @@ final class Nera_LD_Pages {
 		echo '<div class="nld nld--live-page">';
 		// The description is only for the live console, not for the denied or Result views.
 		echo self::header( $page, ( 'live' === $mode && $allowed ) ? 'intro' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput
-		if ( 'live' === $mode && $allowed ) {
-			self::console( $page );
+		if ( ! $allowed ) {
+			// The Live Draw page is for allowed users only, in Live and Result mode alike.
+			self::denied( $page );
 		} elseif ( 'live' === $mode ) {
-			if ( 'result' !== Nera_LD_Settings::get( 'outsider' ) ) {
-				self::denied( $page );
-			} else {
-				self::result( $page );
-			}
+			self::console( $page );
 		} else {
 			self::result( $page );
 		}
@@ -549,21 +538,65 @@ final class Nera_LD_Pages {
 			$a     = wp_date( 'j M Y', strtotime( $from . ' 12:00 UTC' ) );
 			$label = ( $to && $to !== $from ) ? $a . ' – ' . wp_date( 'j M Y', strtotime( $to . ' 12:00 UTC' ) ) : $a;
 		}
+		$today  = wp_date( 'Y-m-d' );
+		$quick  = array(
+			array( __( 'Today', 'nera-live-draw' ), $today, $today ),
+			array( __( 'Last 7 days', 'nera-live-draw' ), wp_date( 'Y-m-d', time() - 6 * DAY_IN_SECONDS ), $today ),
+			array( __( 'This month', 'nera-live-draw' ), wp_date( 'Y-m-01' ), $today ),
+		);
+		$to_eff = $to ? $to : $from;
+		// When a quick chip already shows the range, the date chip stays neutral (no duplicate highlight).
+		$quick_on = false;
+		foreach ( $quick as $c ) {
+			if ( $from === $c[1] && $to_eff === $c[2] ) {
+				$quick_on = true;
+			}
+		}
+		$show_date = $from && ! $quick_on;
+		if ( $filtered ) {
+			if ( '' !== $q && $from ) {
+				/* translators: %s: search text */
+				$summary = sprintf( __( 'Showing draws matching “%s” in this date range', 'nera-live-draw' ), $q );
+			} elseif ( '' !== $q ) {
+				/* translators: %s: search text */
+				$summary = sprintf( __( 'Showing draws matching “%s”', 'nera-live-draw' ), $q );
+			} else {
+				$summary = __( 'Showing draws in this date range', 'nera-live-draw' );
+			}
+		}
 		?>
 		<form class="nld-filter" method="get" action="<?php echo esc_url( $self ); ?>" role="search">
-			<input type="search" name="q" value="<?php echo esc_attr( $q ); ?>" placeholder="<?php esc_attr_e( 'Search names, tickets, live numbers, fingerprints, competitions…', 'nera-live-draw' ); ?>" aria-label="<?php esc_attr_e( 'Search', 'nera-live-draw' ); ?>" autocomplete="off">
-			<div class="nld-date" data-nld-date>
-				<button type="button" class="nld-date__btn" aria-label="<?php esc_attr_e( 'Pick a date or a date range', 'nera-live-draw' ); ?>" aria-expanded="false">
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
-					<span class="nld-date__label"><?php echo $label ? esc_html( $label ) : esc_html__( 'Date', 'nera-live-draw' ); ?></span>
-				</button>
-				<input type="hidden" name="from" value="<?php echo esc_attr( $from ); ?>">
-				<input type="hidden" name="to" value="<?php echo esc_attr( $to ); ?>">
+			<div class="nld-filter__row">
+				<label class="nld-filter__search">
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+					<input type="search" name="q" value="<?php echo esc_attr( $q ); ?>" placeholder="<?php esc_attr_e( 'Search names, tickets, live numbers, fingerprints, competitions…', 'nera-live-draw' ); ?>" aria-label="<?php esc_attr_e( 'Search', 'nera-live-draw' ); ?>" autocomplete="off">
+				</label>
+				<button type="submit" class="nld-btn nld-btn--primary"><?php esc_html_e( 'Search', 'nera-live-draw' ); ?></button>
+				<?php if ( $filtered ) : ?>
+					<a class="nld-btn" href="<?php echo esc_url( $self ); ?>"><?php esc_html_e( 'Clear', 'nera-live-draw' ); ?></a>
+				<?php endif; ?>
 			</div>
-			<button type="submit" class="nld-btn nld-btn--primary"><?php esc_html_e( 'Search', 'nera-live-draw' ); ?></button>
-			<?php if ( $filtered ) : ?>
-				<a class="nld-btn" href="<?php echo esc_url( $self ); ?>"><?php esc_html_e( 'Clear', 'nera-live-draw' ); ?></a>
-			<?php endif; ?>
+			<div class="nld-filter__chips">
+				<?php
+				foreach ( $quick as $c ) {
+					$on  = $from === $c[1] && $to_eff === $c[2];
+					$url = add_query_arg( array_filter( array( 'q' => $q, 'from' => $c[1], 'to' => $c[2] ), 'strlen' ), $self );
+					echo '<a class="nld-chip' . ( $on ? ' is-on' : '' ) . '" href="' . esc_url( $url ) . '"' . ( $on ? ' aria-current="true"' : '' ) . '>' . esc_html( $c[0] ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				}
+				?>
+				<div class="nld-date<?php echo $show_date ? ' has-value' : ''; ?>" data-nld-date>
+					<button type="button" class="nld-chip nld-date__btn" aria-label="<?php esc_attr_e( 'Pick a date or a date range', 'nera-live-draw' ); ?>" aria-expanded="false">
+						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+						<span class="nld-date__label"><?php echo ( $show_date && $label ) ? esc_html( $label ) : esc_html__( 'Pick a date or range', 'nera-live-draw' ); ?></span>
+					</button>
+					<button type="button" class="nld-chip nld-date__x" data-nld-date-x aria-label="<?php esc_attr_e( 'Remove the date filter', 'nera-live-draw' ); ?>">&times;</button>
+					<input type="hidden" name="from" value="<?php echo esc_attr( $from ); ?>">
+					<input type="hidden" name="to" value="<?php echo esc_attr( $to ); ?>">
+				</div>
+				<?php if ( $filtered ) : ?>
+					<span class="nld-filter__summary"><?php echo esc_html( $summary ); ?></span>
+				<?php endif; ?>
+			</div>
 		</form>
 		<?php
 	}
@@ -623,18 +656,6 @@ final class Nera_LD_Pages {
 			echo $embed; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 
-		$locked = $wpdb->get_results( "SELECT * FROM {$t} WHERE kind = 'live' AND status = 'locked' ORDER BY id DESC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL
-		if ( $locked ) {
-			echo '<h2 class="nld-h2">' . esc_html( self::f( $page, 'upcoming_heading', __( 'Entries locked for the next draw', 'nera-live-draw' ) ) ) . '</h2><div class="nld-results">';
-			foreach ( $locked as $row ) {
-				echo '<article class="nld-card"><header><h3 class="nld-card__title">' . esc_html( html_entity_decode( get_the_title( (int) $row['product_id'] ), ENT_QUOTES, 'UTF-8' ) ) . '</h3><span class="nld-card__meta">' . esc_html( self::fmt( $row['locked_at'] ) ) . '</span></header>';
-				echo '<dl class="nld-fp"><dt>' . esc_html__( 'Entries', 'nera-live-draw' ) . '</dt><dd>' . esc_html( number_format_i18n( (int) $row['ticket_count'] ) ) . '</dd>';
-				echo '<dt>' . esc_html__( 'Entry list fingerprint', 'nera-live-draw' ) . '</dt><dd class="nld-mono">' . esc_html( $row['list_fp'] ) . '</dd>';
-				echo '<dt>' . esc_html__( 'Draw seed fingerprint', 'nera-live-draw' ) . '</dt><dd class="nld-mono">' . esc_html( $row['seed_fp'] ) . '</dd></dl></article>';
-			}
-			echo '</div>';
-		}
-
 		$q    = isset( $_GET['q'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['q'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$from = isset( $_GET['from'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', wp_unslash( $_GET['from'] ) ) ? wp_unslash( $_GET['from'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput
 		$to   = isset( $_GET['to'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', wp_unslash( $_GET['to'] ) ) ? wp_unslash( $_GET['to'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput
@@ -652,7 +673,11 @@ final class Nera_LD_Pages {
 		$past  = array_slice( $all, ( $pg - 1 ) * $per, $per );
 		$cols  = max( 1, min( 4, (int) Nera_LD_Settings::get( 'pub_columns' ) ) );
 
-		echo '<h2 class="nld-h2">' . esc_html( self::f( $page, 'past_heading', __( 'Past draws', 'nera-live-draw' ) ) ) . '</h2>';
+		$list_h = self::f( $page, 'past_heading', __( 'Draws', 'nera-live-draw' ) );
+		if ( 'Past draws' === $list_h ) {
+			$list_h = __( 'Draws', 'nera-live-draw' ); // The old default, still saved on existing pages.
+		}
+		echo '<h2 class="nld-h2">' . esc_html( $list_h ) . '</h2>';
 		if ( ! $past ) {
 			echo '<p class="nld-notice">' . esc_html( $filtered ? __( 'No draws match your search.', 'nera-live-draw' ) : __( 'No draws yet.', 'nera-live-draw' ) ) . '</p>';
 		} else {

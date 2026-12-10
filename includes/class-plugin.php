@@ -9,6 +9,17 @@ defined( 'ABSPATH' ) || exit;
 
 final class Nera_LD_Plugin {
 
+	/**
+	 * Asset version: plugin version + file modification time, so a changed CSS/JS file is never served from a stale browser or CDN cache.
+	 *
+	 * @param string $rel Path inside the plugin, e.g. assets/css/live-draw.css.
+	 * @return string
+	 */
+	public static function ver( $rel ) {
+		$t = @filemtime( NERA_LD_DIR . $rel ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		return NERA_LD_VERSION . ( $t ? '.' . $t : '' );
+	}
+
 	public static function activate() {
 		Nera_LD_Database::install();
 		Nera_LD_Pages::create_pages();
