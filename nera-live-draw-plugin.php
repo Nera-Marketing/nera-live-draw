@@ -3,7 +3,7 @@
  * Plugin Name: Nera – Live Draw
  * Plugin URI:  https://github.com/Nera-Marketing/nera-live-draw
  * Description: Verifiable live draw for lottery competitions: locked entry list, secret seed with published fingerprints, host-entered live number, HMAC-SHA256 winner, public verification.
- * Version: 1.0.3
+ * Version: 1.0.4
  * Author: Nera
  * Text Domain: nera-live-draw
  * Requires at least: 6.0
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NERA_LD_VERSION', '1.0.3' );
+define( 'NERA_LD_VERSION', '1.0.4' );
 define( 'NERA_LD_FILE', __FILE__ );
 define( 'NERA_LD_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NERA_LD_URL', plugin_dir_url( __FILE__ ) );

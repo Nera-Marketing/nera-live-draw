@@ -27,7 +27,7 @@
 .nld-title, .nld-h2, .nld-card__title { font-family: var(--font-heading, inherit); line-height: 1.15; margin: 0 0 12px; }
 .nld-title { font-size: clamp(1.6rem, 3vw, 2.4rem); }
 .nld-h2 { font-size: 1.35rem; margin-top: 36px; }
-.nld-intro { color: var(--nld-muted); max-width: 70ch; }
+.nld-intro { color: var(--nld-muted); max-width: none; }
 .nld-notice { padding: 14px 16px; background: var(--nld-surface); border: 1px solid var(--nld-border); border-radius: var(--nld-radius); }
 .nld-notice--warn { border-color: #e0a800; }
 .nld-mono, .nld-fp dd.nld-mono, .nld-proof dd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; overflow-wrap: anywhere; }
@@ -261,3 +261,19 @@ a.nld-pager__a:hover { border-color: var(--nld-primary); }
 
 /* softer placeholder in the search box */
 .nld .nld-filter input[type="search"]::placeholder { color: color-mix(in srgb, var(--nld-ink) 42%, transparent); -webkit-text-fill-color: color-mix(in srgb, var(--nld-ink) 42%, transparent); opacity: 1; }
+
+/* Results list: the title block is the same height in every card of a row, even when a competition title wraps to two lines. */
+.nld--public .nld-results .nld-card header { display: block; }
+.nld--public .nld-results .nld-card__title { margin: 0 0 6px; overflow-wrap: anywhere; }
+.nld--public .nld-results .nld-card__meta { display: block; }
+@supports (grid-template-rows: subgrid) {
+  .nld--public .nld-results .nld-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+  .nld--public .nld-results .nld-card header { margin-bottom: 14px; }
+  .nld--public .nld-results .nld-card .nld-winners { margin: 0; align-content: start; }
+}
+
+/* spacing of the results page: tight under the page title, roomy between the filter and the list */
+.nld--public .nld-filter { margin: 0 0 48px; }
+.nld--public .nld-filter + .nld-h2 { margin-top: 0; }
+.nld--public .nld-results + .nld-filter, .nld--public .nld-card + .nld-filter { margin-top: 0; }
+h1.nld-page-title { margin: 0 0 4px; }

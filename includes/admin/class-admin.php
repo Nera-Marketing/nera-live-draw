@@ -120,6 +120,7 @@ final class Nera_LD_Admin {
 	private static function results_shell() {
 		$mode = Nera_LD_Settings::mode();
 		$live = Nera_LD_Pages::live_page_id();
+		$pub  = Nera_LD_Pages::public_page_id();
 		?>
 		<div class="nld-admin__session" data-nld-session>
 			<strong><?php esc_html_e( 'Live Draw page mode', 'nera-live-draw' ); ?></strong>
@@ -130,9 +131,11 @@ final class Nera_LD_Admin {
 			<button type="button" class="button" data-nld-reset-session><?php esc_html_e( 'Reset session data', 'nera-live-draw' ); ?></button>
 			<?php if ( $live ) : ?>
 				<a href="<?php echo esc_url( get_permalink( $live ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open Live Draw page', 'nera-live-draw' ); ?></a>
-				<a href="<?php echo esc_url( get_edit_post_link( $live ) ); ?>"><?php esc_html_e( 'Edit in CMS', 'nera-live-draw' ); ?></a>
 			<?php endif; ?>
-			<p class="description"><?php esc_html_e( 'Live: only allowed users see the draw console. Result: public, shows the winners of the open session. Reset starts a new empty session; nothing is deleted from the results below.', 'nera-live-draw' ); ?></p>
+			<?php if ( $pub ) : ?>
+				<a href="<?php echo esc_url( get_permalink( $pub ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open Live Draw Results page', 'nera-live-draw' ); ?></a>
+			<?php endif; ?>
+			<p class="description"><?php esc_html_e( 'The mode marks the live session. The Live Draw page is only for allowed users (everyone else sees Access denied); the Live Draw Results page is public. Reset starts a new empty session; nothing is deleted from the results below.', 'nera-live-draw' ); ?></p>
 		</div>
 		<div class="nld-admin__bar">
 			<input type="search" id="nld-q" class="regular-text" placeholder="<?php esc_attr_e( 'Search names, tickets, live numbers, fingerprints, order IDs, competitions, dates…', 'nera-live-draw' ); ?>" autocomplete="off">
@@ -243,7 +246,6 @@ final class Nera_LD_Admin {
 			<section class="nld-card">
 				<h2><?php esc_html_e( 'Pages', 'nera-live-draw' ); ?></h2>
 				<?php
-				self::row( __( 'Live Draws page while Live', 'nera-live-draw' ), __( 'When the mode is Live, allowed users are redirected from the Live Draws page to the Live Draw page and everyone else sees "Access denied". Verify links (?draw=ID) always work.', 'nera-live-draw' ), self::toggle( 'nld[redirect_public]', ! empty( $s['redirect_public'] ), '' ) );
 				self::row( __( 'Draw details on the Live Draw page', 'nera-live-draw' ), __( 'Show the technical details (entries, fingerprints, seed, position, independent check) under the stage. Meant for understanding the mechanism, not for the audience.', 'nera-live-draw' ), self::toggle( 'nld[show_proof]', ! empty( $s['show_proof'] ), '' ) );
 				?>
 			</section>

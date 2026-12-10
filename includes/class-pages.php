@@ -232,7 +232,23 @@ final class Nera_LD_Pages {
 			return $buffer; // appended by append_fallback().
 		}
 		self::$rendered = true;
-		return substr( $buffer, 0, $pos ) . self::$html . substr( $buffer, $pos );
+		$before = substr( $buffer, 0, $pos );
+		return $before . self::title_if_missing( $before ) . self::$html . substr( $buffer, $pos );
+	}
+
+	/**
+	 * The page's own title, only when the theme did not print an H1 above our UI (some themes print none, e.g. a plain
+	 * page template). Themes that do print it keep a single title.
+	 *
+	 * @param string $before Page HTML printed before our UI.
+	 * @return string
+	 */
+	private static function title_if_missing( $before ) {
+		if ( false !== stripos( $before, '<h1' ) ) {
+			return '';
+		}
+		$title = wp_strip_all_tags( get_the_title() );
+		return '' === $title ? '' : '<h1 class="nld-page-title">' . esc_html( $title ) . '</h1>';
 	}
 
 	/** Theme without a <main> element: print it before the footer instead. */
@@ -246,7 +262,7 @@ final class Nera_LD_Pages {
 			return;
 		}
 		self::$rendered = true;
-		echo self::$html; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo self::title_if_missing( (string) $buf ) . self::$html; // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 
 	/* ------------------------------------------------------------- request */
@@ -254,12 +270,6 @@ final class Nera_LD_Pages {
 	public static function is_live_page() {
 		$id = self::live_page_id();
 		return $id && is_page( $id );
-	}
-
-	/** True on the public Live Draws page while the mode is Live and the option is on (verify links excepted). */
-	private static function public_locked() {
-		$pub = self::public_page_id();
-		return $pub && is_page( $pub ) && 'live' === Nera_LD_Settings::mode() && Nera_LD_Settings::get( 'redirect_public' ) && empty( $_GET['draw'] ) && ! get_query_var( 'nld_fp' ); // phpcs:ignore WordPress.Security.NonceVerification
 	}
 
 	public static function template_redirect() {
@@ -276,20 +286,6 @@ final class Nera_LD_Pages {
 			if ( $p && ! empty( $p[0]['hmac'] ) && in_array( $row['status'], array( 'complete', 'superseded' ), true ) ) {
 				wp_safe_redirect( self::winner_url( $p[0]['hmac'] ), 301 );
 				exit;
-			}
-		}
-		// Optional: while the page mode is Live, send visitors of the public Live Draws page to the Live Draw page.
-		$pub = self::public_page_id();
-		if ( self::public_locked() ) {
-			if ( Nera_LD_Access::allowed() && self::live_page_id() ) {
-				wp_safe_redirect( get_permalink( self::live_page_id() ), 302 );
-				exit;
-			}
-			// Everyone else: the public page shows "Access denied" while the page is Live.
-			nocache_headers();
-			status_header( 403 );
-			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-				define( 'DONOTCACHEPAGE', true );
 			}
 		}
 		if ( self::is_live_page() ) {
@@ -320,7 +316,7 @@ final class Nera_LD_Pages {
 		);
 
 		if ( $live_page && Nera_LD_Access::allowed() ) {
-			$console = 'live' === Nera_LD_Settings::mode();
+			$console = true; // The video stage is always on the Live Draw page for allowed users, whatever the mode.
 			if ( $console ) {
 				wp_enqueue_style( 'nera-ld-player', NERA_LD_URL . 'assets/player/nera-draw.css', array(), Nera_LD_Plugin::ver( 'assets/player/nera-draw.css' ) );
 				wp_enqueue_script( 'nera-ld-proof', NERA_LD_URL . 'assets/player/nera-proof.js', array(), Nera_LD_Plugin::ver( 'assets/player/nera-proof.js' ), true );
@@ -429,20 +425,17 @@ final class Nera_LD_Pages {
 
 	public static function shortcode_live() {
 		$page    = self::live_page_id();
-		$mode    = Nera_LD_Settings::mode();
 		$allowed = Nera_LD_Access::allowed();
 
 		ob_start();
 		echo '<div class="nld nld--live-page">';
-		// The description is only for the live console, not for the denied or Result views.
-		echo self::header( $page, ( 'live' === $mode && $allowed ) ? 'intro' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput
-		if ( ! $allowed ) {
-			// The Live Draw page is for allowed users only, in Live and Result mode alike.
-			self::denied( $page );
-		} elseif ( 'live' === $mode ) {
+		// The Live Draw page is for allowed users only and always shows the video stage + console, in Live and Result mode alike.
+		// The description is only for the console, not for the denied view.
+		echo self::header( $page, $allowed ? 'intro' : '' ); // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $allowed ) {
 			self::console( $page );
 		} else {
-			self::result( $page );
+			self::denied( $page );
 		}
 		echo '</div>';
 		return ob_get_clean();
@@ -496,39 +489,6 @@ final class Nera_LD_Pages {
 			<dl class="nld-proof" id="nld-proof"></dl>
 		</section>
 		<?php
-	}
-
-	/**
-	 * Result state: winners of the open session (public).
-	 */
-	private static function result( $page ) {
-		global $wpdb;
-		$t     = Nera_LD_Database::draws();
-		$sid   = Nera_LD_Sessions::open_id();
-		$rows  = $sid ? $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE session_id = %d AND kind = 'live' AND status = 'complete' ORDER BY drawn_at ASC, id ASC", $sid ), ARRAY_A ) : array(); // phpcs:ignore WordPress.DB.PreparedSQL
-		$verify = Nera_LD_Pages::public_page_id() ? get_permalink( Nera_LD_Pages::public_page_id() ) : '';
-
-		echo '<h2 class="nld-title">' . esc_html( self::f( $page, 'result_heading', __( 'Winners', 'nera-live-draw' ) ) ) . '</h2>';
-		if ( ! $rows ) {
-			echo '<p class="nld-notice">' . esc_html( self::f( $page, 'result_empty', __( 'The results will appear here after the live draw.', 'nera-live-draw' ) ) ) . '</p>';
-			return;
-		}
-		echo '<div class="nld-results">';
-		foreach ( $rows as $row ) {
-			$v = Nera_LD_Draw_Service::view( $row, false );
-			echo '<article class="nld-card"><header><h2 class="nld-card__title">' . esc_html( $v['title'] ) . '</h2><span class="nld-card__meta">' . esc_html( self::fmt( $v['drawn_at'] ) ) . '</span></header><ol class="nld-winners">';
-			foreach ( $v['picks'] as $p ) {
-				echo '<li><span class="nld-winners__name">' . esc_html( $p['name'] ) . '</span><span class="nld-winners__ticket">' . esc_html__( 'Ticket', 'nera-live-draw' ) . ' <b>' . esc_html( $p['ticket'] ) . '</b></span></li>';
-			}
-			echo '</ol><footer class="nld-card__foot">';
-			echo '<span>' . esc_html__( 'Entries', 'nera-live-draw' ) . ': ' . esc_html( number_format_i18n( $v['ticket_count'] ) ) . '</span>';
-			echo '<span class="nld-mono" title="' . esc_attr( $v['list_fp'] ) . '">' . esc_html( Nera_LD_Draw_Service::short( $v['list_fp'] ) ) . '</span>';
-			if ( $verify ) {
-				echo '<a class="nld-link" href="' . esc_url( add_query_arg( 'draw', (int) $v['id'], $verify ) ) . '">' . esc_html__( 'Verify this draw', 'nera-live-draw' ) . '</a>';
-			}
-			echo '</footer></article>';
-		}
-		echo '</div>';
 	}
 
 	/** Search + date filter (GET form). The Clear button only appears once a filter is applied. */
@@ -633,12 +593,6 @@ final class Nera_LD_Pages {
 
 		ob_start();
 		echo '<div class="nld nld--public">';
-		if ( self::public_locked() ) {
-			echo self::header( $page ); // phpcs:ignore WordPress.Security.EscapeOutput
-			self::denied( self::live_page_id() );
-			echo '</div>';
-			return ob_get_clean();
-		}
 		echo self::header( $page, 'pub_intro' ); // phpcs:ignore WordPress.Security.EscapeOutput
 
 		$fp = strtolower( (string) get_query_var( 'nld_fp' ) );

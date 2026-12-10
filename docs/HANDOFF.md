@@ -12,6 +12,7 @@ Built and verified locally on dino.test: 17 PHP fairness tests, 7/7 PHP↔JS par
 ## UI decision: Option C approved (2026-12-10), implemented, not released yet
 - Results filter = pill search + Search/Clear, quick chips (Today / Last 7 days / This month, plain links), date chip with calendar and a x to drop the date, summary line when filtered. Draw detail = "Draw verified" header with 3 check pills, big winner ticket block, 2-column fingerprints (`.nld-vc*` in live-draw.css, rendered by live-draws.js). Mock-ups: `docs/design-options/` (option-c.html).
 - Buttons/chips follow the theme primary; only the verified header is a fixed green (#0a6b46), grey while verifying, red on failure.
+- FINAL access rules (after 1.0.3): `/live-draw/` always shows the video stage + console (Live and Result mode alike) to allowed users only (admin ID 1 + IDs in Settings); everyone else gets "Access denied" (403). `/live-draw-results/` is always public. The Live/Result mode stays only to mark the live session; the settings "Visitors when the page is Live" and "Live Draws page while Live" (redirect) were removed, as were the Result heading/empty-text component fields.
 - The plugin no longer prints a page title (the theme prints the page H1); the "Page title" field was removed. The Live Draw page (/live-draw/) shows "Access denied" to everyone who is not allowed, in Live AND Result mode; the "Visitors when the page is Live" setting was removed (stored key `outsider` is now ignored).
 
 ## Not done / follow-ups

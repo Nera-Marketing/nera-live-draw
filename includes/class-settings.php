@@ -28,10 +28,8 @@ final class Nera_LD_Settings {
 			'eligible_statuses' => array( 'closed' ), // closed|failed.
 			'rehearsal'         => 0,
 			'show_proof'        => 0,
-			'redirect_public'   => 0,
 			'pub_columns'       => 3,
 			'pub_per_page'      => 12,
-			'outsider'          => 'message',      // result|message|home.
 		);
 	}
 
@@ -89,11 +87,8 @@ final class Nera_LD_Settings {
 
 		$out['rehearsal'] = empty( $in['rehearsal'] ) ? 0 : 1;
 		$out['show_proof'] = empty( $in['show_proof'] ) ? 0 : 1;
-		$out['redirect_public'] = empty( $in['redirect_public'] ) ? 0 : 1;
 		$out['pub_columns']     = isset( $in['pub_columns'] ) ? max( 1, min( 4, (int) $in['pub_columns'] ) ) : 3;
 		$out['pub_per_page']    = isset( $in['pub_per_page'] ) ? max( 1, min( 100, (int) $in['pub_per_page'] ) ) : 12;
-		$o                = isset( $in['outsider'] ) ? $in['outsider'] : '';
-		$out['outsider']  = in_array( $o, array( 'result', 'message', 'home' ), true ) ? $o : 'message';
 
 		update_option( self::OPTION, $out, false );
 		return $out;
