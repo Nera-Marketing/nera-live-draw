@@ -7,7 +7,7 @@ Plugin slug `nera-live-draw-plugin`, REST namespace `nera-live-draw/v1`, option 
 - **Entries / ticket list** – sorted, canonical list of ticket numbers (buyer status) of a competition. Locked at *prepare*.
 - **Entries fingerprint (list_fp)** – SHA-256 of the canonical list. Published at lock.
 - **Seed** – random secret generated at lock; only `seed_fp` (SHA-256) is public until the draw is complete.
-- **Live number** – integer typed by the host (viewer chosen), `live_min..live_max` digits.
+- **Live number** – integer typed by the host (viewer chosen), `live_min..live_max` digits. With `show_live` off the field is hidden and the server derives it from the seed, entries fingerprint and round (`live_max` digits), so a retry never changes the winner.
 - **Winner fingerprint** – the HMAC-SHA256 itself. Round 1: `HMAC(seed, "live:listFp")`; extra winners use round n `"live:listFp:n"` with earlier winners excluded.
 - **Position** – `HMAC (as big int) mod pool_count` into the sorted (post-exclusion) list.
 - **Session** – a Live Draw run (`wp_nera_ld_sessions`). "Reset session data" opens a new empty session; nothing is deleted.

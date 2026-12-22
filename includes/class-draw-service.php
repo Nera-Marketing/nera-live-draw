@@ -205,7 +205,7 @@ final class Nera_LD_Draw_Service {
 	 * Press Draw. Picks the next winner (or all remaining winners in "batch" flow).
 	 *
 	 * @param int    $draw_id Draw ID.
-	 * @param string $live    Live number exactly as typed.
+	 * @param string $live    Live number exactly as typed. Must be empty when the field is switched off in Settings (one is generated).
 	 * @return array|WP_Error
 	 */
 	public static function run( $draw_id, $live ) {
@@ -214,10 +214,15 @@ final class Nera_LD_Draw_Service {
 			return new WP_Error( 'nera_ld_not_locked', __( 'This draw is not waiting for a winner.', 'nera-live-draw' ), array( 'status' => 409 ) );
 		}
 
-		$live = trim( (string) $live );
 		$min  = (int) Nera_LD_Settings::get( 'live_min' );
 		$max  = (int) Nera_LD_Settings::get( 'live_max' );
-		if ( ! preg_match( '/^[0-9]{' . $min . ',' . $max . '}$/', $live ) ) {
+		$live  = trim( (string) $live );
+		$typed = (bool) Nera_LD_Settings::get( 'show_live' );
+		if ( $typed === ( '' === $live ) ) {
+			// The page was opened before the setting changed. Never swap a number the host already announced.
+			return new WP_Error( 'nera_ld_live_changed', __( 'The Live number setting changed since this page was opened. Nothing was drawn. Reload the page to continue.', 'nera-live-draw' ), array( 'status' => 409 ) );
+		}
+		if ( $typed && ! preg_match( '/^[0-9]{' . $min . ',' . $max . '}$/', $live ) ) {
 			/* translators: 1: min digits, 2: max digits */
 			return new WP_Error( 'nera_ld_live_number', sprintf( __( 'The live number must be %1$d to %2$d digits (0-9 only).', 'nera-live-draw' ), $min, $max ), array( 'status' => 422 ) );
 		}
@@ -230,6 +235,10 @@ final class Nera_LD_Draw_Service {
 			$row = self::row( $draw_id ); // Re-read inside the lock.
 			if ( 'locked' !== $row['status'] ) {
 				return new WP_Error( 'nera_ld_not_locked', __( 'This draw is not waiting for a winner.', 'nera-live-draw' ), array( 'status' => 409 ) );
+			}
+			if ( ! $typed ) {
+				$round = count( (array) json_decode( $row['picks_json'], true ) ) + 1;
+				$live  = Nera_LD_Fairness::generated_live( $row['seed'], $row['list_fp'], $round, $max );
 			}
 			$result = self::run_locked( $row, $live );
 		} finally {
