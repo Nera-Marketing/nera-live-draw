@@ -2,7 +2,8 @@
 /**
  * The only place that writes winners into Lottery for WooCommerce.
  *
- * - fresh / rerun: LTY_Lottery_Winner::handle_lottery_winner() exactly like the manual draw (closed type "4").
+ * - fresh / rerun: LTY_Lottery_Winner::handle_lottery_winner() exactly like the manual draw (closed type "4"), told how many
+ *                  winners this draw has so the competition finishes (and LFW sends its emails) on the last one.
  * - additional   : the competition is already finished, so handle_lottery_winner() would return early; we call the
  *                  two lower-level methods it uses, which leaves the earlier winners and the finished status alone.
  * - cleanup      : removes the earlier winners of a competition (rerun). Winner logs are deleted with LFW's own API
@@ -20,9 +21,10 @@ final class Nera_LD_Winner_Writer {
 	 * @param int    $product_id Product ID.
 	 * @param int    $ticket_id  Winning ticket post ID.
 	 * @param string $mode       fresh|rerun|additional.
+	 * @param int    $remaining  Winners this draw still has to record, this one included.
 	 * @return array|WP_Error {winner_id, order_id}
 	 */
-	public static function commit( $product_id, $ticket_id, $mode ) {
+	public static function commit( $product_id, $ticket_id, $mode, $remaining ) {
 		$product = wc_get_product( $product_id );
 		$ticket  = lty_get_lottery_ticket( $ticket_id );
 		if ( ! lty_is_lottery_product( $product ) || ! is_object( $ticket ) ) {
@@ -42,7 +44,11 @@ final class Nera_LD_Winner_Writer {
 		}
 
 		$before = (array) lty_get_lottery_winners_by_product_id( $product_id );
-		LTY_Lottery_Winner::handle_lottery_winner( array( $ticket_id ), $product, '4' );
+		// LFW finishes a competition once its own winner count is reached, then refuses more winners and emails everyone else
+		// that they lost. The draw's count can differ (Settings), so override it on a copy that is never saved.
+		$counted = clone $product;
+		$counted->set_lty_winners_count( count( (array) $product->get_current_winner_ids() ) + (int) $remaining );
+		LTY_Lottery_Winner::handle_lottery_winner( array( $ticket_id ), $counted, '4' );
 		$after = (array) lty_get_lottery_winners_by_product_id( $product_id );
 		$new   = array_values( array_diff( $after, $before ) );
 
