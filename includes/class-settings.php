@@ -22,6 +22,7 @@ final class Nera_LD_Settings {
 			'allow_multi'       => 1,
 			'multi_flow'        => 'sequential',  // sequential|batch.
 			'allowed_users'     => array( 1 ),
+			'show_live'         => 1, // 0: the Live number field is hidden and the server generates the number.
 			'live_min'          => 1,
 			'live_max'          => 12,
 			'name_format'       => 'first_initial', // first_initial|full|username.
@@ -72,6 +73,9 @@ final class Nera_LD_Settings {
 			}
 		}
 		$out['allowed_users'] = $ids ? array_values( array_unique( $ids ) ) : array( 1 );
+
+		// The form always posts this key; without it (a form opened before the update) keep the current value.
+		$out['show_live'] = isset( $in['show_live'] ) ? ( empty( $in['show_live'] ) ? 0 : 1 ) : (int) self::get( 'show_live' );
 
 		$min             = max( 1, min( 18, (int) ( isset( $in['live_min'] ) ? $in['live_min'] : 1 ) ) );
 		$max             = max( $min, min( 18, (int) ( isset( $in['live_max'] ) ? $in['live_max'] : 12 ) ) );

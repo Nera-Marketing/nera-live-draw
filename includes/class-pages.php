@@ -336,6 +336,7 @@ final class Nera_LD_Pages {
 						'allowMulti' => (bool) Nera_LD_Settings::get( 'allow_multi' ),
 						'pack'      => $console ? Nera_LD_Stage_Config::build() : null,
 						'comps'     => $console ? self::console_comps() : array(),
+						'showLive'  => (bool) Nera_LD_Settings::get( 'show_live' ),
 						'liveMin'   => (int) Nera_LD_Settings::get( 'live_min' ),
 						'liveMax'   => (int) Nera_LD_Settings::get( 'live_max' ),
 					)
@@ -460,11 +461,15 @@ final class Nera_LD_Pages {
 				<select id="nld-comp"></select>
 				<div class="nld-hint" id="nld-comp-hint"></div>
 			</div>
+			<?php if ( Nera_LD_Settings::get( 'show_live' ) ) : ?>
 			<div class="nld-field">
 				<label for="nld-live"><?php esc_html_e( 'Live number', 'nera-live-draw' ); ?></label>
 				<input id="nld-live" type="text" inputmode="numeric" autocomplete="off">
 				<div class="nld-hint"><?php esc_html_e( 'Ask a viewer to pick a number in the comments, then type it here.', 'nera-live-draw' ); ?></div>
 			</div>
+			<?php else : ?>
+				<input id="nld-live" type="hidden" value="">
+			<?php endif; ?>
 			<div class="nld-actions">
 				<span class="nld-actions__spacer" aria-hidden="true">&nbsp;</span>
 				<div class="nld-actions__row">
@@ -476,7 +481,7 @@ final class Nera_LD_Pages {
 					<button type="button" class="nld-btn nld-btn--lg nld-btn--ghost" id="nld-mute" aria-pressed="false"><?php esc_html_e( 'Sound on', 'nera-live-draw' ); ?></button>
 				</div>
 				<div class="nld-keys" aria-label="<?php esc_attr_e( 'Keyboard shortcuts', 'nera-live-draw' ); ?>">
-					<span><kbd>Space</kbd> <?php esc_html_e( 'draw', 'nera-live-draw' ); ?></span>
+					<span><kbd>Space</kbd> <?php echo esc_html( Nera_LD_Settings::get( 'show_live' ) ? __( 'draw', 'nera-live-draw' ) : __( 'draw (in fullscreen)', 'nera-live-draw' ) ); ?></span>
 					<?php if ( Nera_LD_Settings::get( 'allow_multi' ) ) : ?>
 						<span><kbd>R</kbd> <?php esc_html_e( 'reset', 'nera-live-draw' ); ?></span>
 					<?php endif; ?>

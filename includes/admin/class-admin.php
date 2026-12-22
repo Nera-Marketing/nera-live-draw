@@ -229,9 +229,10 @@ final class Nera_LD_Admin {
 				<h2><?php esc_html_e( 'Live draw', 'nera-live-draw' ); ?></h2>
 				<?php
 				self::row( __( 'Allowed user IDs', 'nera-live-draw' ), __( 'Only these users can open the live console, run a draw and reset the session. Separate several IDs with commas. Default: 1.', 'nera-live-draw' ), '<input type="text" name="nld[allowed_users]" value="' . esc_attr( implode( ', ', (array) $s['allowed_users'] ) ) . '" class="regular-text">' );
+				self::row( __( 'Live number field on the Live Draw page', 'nera-live-draw' ), __( 'On: the host types a number picked by a viewer. Off: the field is hidden and the server generates the number. It is still recorded and shown on the verification page.', 'nera-live-draw' ), '<input type="hidden" name="nld[show_live]" value="0">' . self::toggle( 'nld[show_live]', ! empty( $s['show_live'] ), '' ) );
 				self::row(
 					__( 'Live number length', 'nera-live-draw' ),
-					__( 'Digits 0-9 only.', 'nera-live-draw' ),
+					__( 'Digits 0-9 only. Generated numbers use the maximum length.', 'nera-live-draw' ),
 					'<input type="number" min="1" max="18" name="nld[live_min]" value="' . esc_attr( $s['live_min'] ) . '" class="small-text"> <span class="nld-dash">–</span> <input type="number" min="1" max="18" name="nld[live_max]" value="' . esc_attr( $s['live_max'] ) . '" class="small-text"> ' . esc_html__( 'digits', 'nera-live-draw' )
 				);
 				self::row(

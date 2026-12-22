@@ -30,6 +30,12 @@ $w2 = Nera_LD_Fairness::pick( range( 1, 50 ), $seed, '77', 2, array( $w1['ticket
 check( 'round 2 never repeats the round-1 ticket', $w2['ticket'] !== $w1['ticket'] && 49 === $w2['pool_count'] );
 check( 'round 2 list hash is still the FULL list hash', $w1['list_hash'] === $w2['list_hash'] );
 
+// Generated live number: digits only, exact length.
+$g = Nera_LD_Fairness::generated_live( $seed, 'list', 1, 12 );
+check( 'generated live number has the requested digits', 1 === preg_match( '/^[0-9]{12}$/', $g ) );
+check( 'generated live number is the same on a retry', $g === Nera_LD_Fairness::generated_live( $seed, 'list', 1, 12 ) );
+check( 'generated live number changes with the round, list and seed', 4 === count( array_unique( array( $g, Nera_LD_Fairness::generated_live( $seed, 'list', 2, 12 ), Nera_LD_Fairness::generated_live( $seed, 'other', 1, 12 ), Nera_LD_Fairness::generated_live( 'x' . $seed, 'list', 1, 12 ) ) ) ) );
+
 // Fair spread: every ticket reachable, no gross skew over many live numbers.
 $count = array_fill( 1, 10, 0 );
 for ( $i = 0; $i < 20000; $i++ ) { $count[ Nera_LD_Fairness::pick( range( 1, 10 ), $seed, (string) $i )['ticket'] ]++; }

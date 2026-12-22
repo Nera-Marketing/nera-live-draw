@@ -84,7 +84,7 @@
     var r = row();
     /* One winner only: a competition that already has a winner cannot be drawn again (unless the CMS says clean up and redraw). */
     var blocked = !C.allowMulti && !!(info && info.has_winners) && !!r && r.mode !== 'rerun' && !(d && d.status === 'locked' && d.picks.length > 0);
-    btnDraw.disabled = blocked || !(d && d.status === 'locked') || busy || !(liveIn.value || '').trim();
+    btnDraw.disabled = blocked || !(d && d.status === 'locked') || busy || (C.showLive && !(liveIn.value || '').trim());
     if (btnNext) { btnNext.disabled = !d || busy; }
     liveIn.disabled = !!(done) || !d || blocked;
     if (blocked) { liveIn.value = ''; }
@@ -122,7 +122,7 @@
     var r = row(); if (!r || busy) { return; }
     busy = true; say(''); setUi();
     api('prepare', { method: 'POST', body: { product_id: r.product_id, mode: r.mode, extra: r.extra, rehearsal: isRehearsal(), relock: !!relock } })
-      .then(function (d) { draw = d; showIdle(d); say(C.showProof ? 'Entries locked. The seed fingerprint is published. Enter the live number and press Draw.' : ''); })
+      .then(function (d) { draw = d; showIdle(d); say(C.showProof ? 'Entries locked. The seed fingerprint is published. ' + (C.showLive ? 'Enter the live number and press Draw.' : 'Press Draw.') : ''); })
       .catch(function (e) { say(e.message, true); })
       .then(function () { busy = false; setUi(); });
   }
@@ -136,13 +136,17 @@
   function runDraw() {
     if (!draw || draw.status !== 'locked' || busy) { return; }
     var live = (liveIn.value || '').trim();
-    if (!/^[0-9]+$/.test(live) || live.length < C.liveMin || live.length > C.liveMax) { say('The live number must be ' + C.liveMin + ' to ' + C.liveMax + ' digits (0-9 only).', true); liveIn.focus(); return; }
+    if (C.showLive && (!/^[0-9]+$/.test(live) || live.length < C.liveMin || live.length > C.liveMax)) { say('The live number must be ' + C.liveMin + ' to ' + C.liveMax + ' digits (0-9 only).', true); liveIn.focus(); return; }
+    /* Without a number to type, Draw is armed as soon as the page loads: ask before touching a competition that already has winners. */
+    if (!C.showLive && draw.kind === 'live' && draw.mode !== 'fresh' && !draw.picks.length && !window.confirm(draw.mode === 'rerun'
+      ? 'This competition already has winners. Drawing again removes them, cancels their orders and picks new ones. Continue?'
+      : 'This competition already has a winner. Draw an additional winner?')) { return; }
     busy = true; say(''); setUi();
     api('run', { method: 'POST', body: { draw_id: draw.id, live: live } }).then(function (res) {
       draw = res.draw;
       renderProof(draw);
       return playAll(res.picks, 0).then(function () {
-        say(res.done ? 'Draw complete. The seed is now public on the verification page.' : 'Winner ' + draw.picks.length + ' of ' + draw.requested + ' drawn. Enter a new live number for the next winner.');
+        say(res.done ? 'Draw complete. The seed is now public on the verification page.' : 'Winner ' + draw.picks.length + ' of ' + draw.requested + ' drawn. ' + (C.showLive ? 'Enter a new live number for the next winner.' : 'Press Draw for the next winner.'));
       });
     }).catch(function (e) { say(e.message, true); })
       .then(function () { busy = false; setUi(); });
@@ -179,7 +183,11 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { return; }
-    if (e.code === 'Space') { e.preventDefault(); if (!btnDraw.disabled) { runDraw(); } }
+    if (e.code === 'Space') {
+      /* No number to type means Draw is always armed: outside fullscreen, Space must scroll or press the focused button, not draw. */
+      if (!C.showLive && !document.fullscreenElement) { return; }
+      e.preventDefault(); if (!btnDraw.disabled) { runDraw(); }
+    }
     else if ((e.key === 'r' || e.key === 'R') && btnNext && !btnNext.disabled) { btnNext.click(); }
     else if (e.key === 'f' || e.key === 'F') { btnFull.click(); }
   });

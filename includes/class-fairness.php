@@ -98,6 +98,25 @@ final class Nera_LD_Fairness {
 	}
 
 	/**
+	 * Live number for draws where the host does not type one. Derived from the locked seed, not random per call: pressing
+	 * Draw again after a failed request must give the same winner, never another one.
+	 *
+	 * @param string $seed      Secret seed.
+	 * @param string $list_hash Entries fingerprint.
+	 * @param int    $round     1-based winner round.
+	 * @param int    $digits    Number of digits (1 to 32).
+	 * @return string Digits only; leading zeros are kept because the number is hashed as text.
+	 */
+	public static function generated_live( $seed, $list_hash, $round, $digits ) {
+		$bytes = hash_hmac( 'sha256', 'live-number:' . $list_hash . ':' . (int) $round, (string) $seed, true );
+		$out   = '';
+		for ( $i = 0; $i < max( 1, min( 32, (int) $digits ) ); $i++ ) {
+			$out .= ord( $bytes[ $i ] ) % 10;
+		}
+		return $out;
+	}
+
+	/**
 	 * @param string $seed Seed (hex string, hashed as text).
 	 * @return string
 	 */
