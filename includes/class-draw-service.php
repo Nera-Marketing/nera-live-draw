@@ -165,8 +165,10 @@ final class Nera_LD_Draw_Service {
 
 		$seed      = Nera_LD_Fairness::new_seed();
 		$requested = self::requested_winners( $mode, $extra, $info['winners_count'] );
-		if ( $requested > count( $canonical ) ) {
-			$requested = count( $canonical );
+		// One win per person: there cannot be more winners than entrants.
+		$most = $info['unique_winners'] ? count( array_unique( $pool['owners'] ) ) : count( $canonical );
+		if ( $requested > $most ) {
+			$requested = $most;
 		}
 		$flow = Nera_LD_Settings::get( 'multi_flow' );
 
@@ -326,13 +328,13 @@ final class Nera_LD_Draw_Service {
 
 		$when      = gmdate( 'Y-m-d H:i:s' );
 		$recorded  = array();
-		foreach ( $new as $k => $p ) {
+		foreach ( $new as $p ) {
 			$names = Nera_LD_Names::for_ticket( $p['ticket_id'] );
 			if ( 'live' === $kind ) {
-				$c = Nera_LD_Winner_Writer::commit( $product, $p['ticket_id'], $mode );
+				$c = Nera_LD_Winner_Writer::commit( $product, $p['ticket_id'], $mode, $requested - count( $picks ) );
 				if ( is_wp_error( $c ) ) {
 					// Keep what was already recorded so the ledger matches Lottery for WooCommerce.
-					self::update( (int) $row['id'], array( 'picks_json' => wp_json_encode( array_merge( $picks, array_slice( $new, 0, $k ) ) ), 'note' => $note ) );
+					self::update( (int) $row['id'], array( 'picks_json' => wp_json_encode( $picks ), 'note' => $note ) );
 					return $c;
 				}
 				$p['winner_id'] = $c['winner_id'];
